@@ -145,12 +145,22 @@ var fr=null,fArm=false;
 function fmtUp(sec){sec=Math.floor(sec);var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return(h?h+":"+(m<10?"0":""):"")+m+":"+(s<10?"0":"")+s}
 function fstart(){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  var n=S.cd,s0=S.fs>0?S.fs:5,i0=S.fi>=0?S.fi:0;
+  if(!(n>0)){fbegin();return}
+  wake();bgStart();
+  app.innerHTML='<div id="run"><div class="lbl">Prêt ?</div><div class="time" id="cdn">'+n+'</div><div class="card" style="margin-top:16px"><div class="mut">⚡ Séance libre · règle le tapis pour démarrer</div><div class="lbl" style="margin-top:6px">'+s0+' km/h · '+i0+' %</div></div><button class="d big" data-a="cdcancel">Annuler</button></div>';
+  say("Début dans "+n+" secondes");
+  clearInterval(cdT);
+  cdT=setInterval(function(){n--;var e=document.getElementById("cdn");if(e)e.textContent=n;if(n>0&&n<=3){beep(660,0.1);buzz(60)}if(n<=0){clearInterval(cdT);fbegin()}},1000);
+}
+function fbegin(){
   fr={s:S.fs>0?S.fs:5,i:S.fi>=0?S.fi:0,segs:[],cd:0,el:0,last:Date.now(),paused:false};
   wake();bgStart();
-  var bs=function(a,v,l){return '<button data-a="'+a+'" data-v="'+v+'" style="flex:1;padding:10px 2px;font-size:14px">'+l+'</button>'};
+  var bs=function(a,v,l,sm){return '<button data-a="'+a+'" data-v="'+v+'" style="flex:1;padding:'+(sm?'6px 2px':'10px 2px')+';font-size:'+(sm?'13':'14')+'px">'+l+'</button>'};
+  var ctl=function(a){return '<div class="row" style="margin-top:8px;gap:4px">'+bs(a,-1,"−1")+bs(a,-0.5,"−0,5")+bs(a,0.5,"+0,5")+bs(a,1,"+1")+'</div><div class="row" style="margin-top:4px;gap:4px">'+bs(a,-0.1,"−0,1",1)+bs(a,0.1,"+0,1",1)+'</div>'};
   app.innerHTML='<div id="run"><div class="mut">⚡ Séance libre</div><div class="time" id="ft">0:00</div>'+
-  '<div class="stats"><div><span class="mut">Vitesse</span><b id="fsv"></b><span class="mut">km/h</span><div class="row" style="margin-top:8px;gap:4px">'+bs("fsp",-0.5,"−0,5")+bs("fsp",-0.1,"−0,1")+bs("fsp",0.1,"+0,1")+bs("fsp",0.5,"+0,5")+'</div></div>'+
-  '<div><span class="mut">Inclinaison</span><b id="fiv"></b><span class="mut">%</span><div class="row" style="margin-top:8px;gap:4px">'+bs("fin",-1,"−1")+bs("fin",-0.5,"−0,5")+bs("fin",0.5,"+0,5")+bs("fin",1,"+1")+'</div></div></div>'+
+  '<div class="stats"><div><span class="mut">Vitesse</span><b id="fsv"></b><span class="mut">km/h</span>'+ctl("fsp")+'</div>'+
+  '<div><span class="mut">Inclinaison</span><b id="fiv"></b><span class="mut">%</span>'+ctl("fin")+'</div></div>'+
   '<div class="card mut" id="fst"></div><div class="row"><button class="grow big" data-a="fpause" id="fpz">⏸ Pause</button><button class="grow big p" data-a="fend">✔ Terminer</button></div>'+
   '<button class="d big" data-a="fcancel" style="margin-top:8px">Abandonner sans enregistrer</button></div>';
   clearInterval(timer);timer=setInterval(ftick,250);fdraw();
