@@ -132,11 +132,12 @@ function saveEntry(e,chk){
     if(e.km>mk)rc.push("distance");if(e.sec>ms)rc.push("durée");if(me>0&&e.el>me)rc.push("dénivelé")}
   hist.unshift(e);hist=hist.slice(0,300);saveH();return rc;
 }
+function runSegs(){var a=run.log.slice(),sg=run.p.segs[run.idx];if(sg)a.push({n:sg.n,s:sg.s,i:sg.i,d:Math.max(0,sg.d-Math.max(0,run.rem))});return a}
+function sumD(a){return Math.round(a.reduce(function(t,x){return t+x.d},0))}
 function rec(c){
   if(!run)return[];
-  var p=run.p,el=c?total(p):Math.round(run.el);if(!c&&el<30)return[];
-  var cur=(!c&&p.segs[run.idx])?Math.max(0,p.segs[run.idx].d-Math.max(0,run.rem)):0;
-  var r=c?calc(p.segs,p.segs.length,0):calc(p.segs,run.idx,cur);
+  var p=run.p,sg=runSegs(),el=sumD(sg);if(!c&&el<30)return[];
+  var r=calc(sg,sg.length,0);
   return saveEntry({id:Date.now(),t:Date.now(),name:p.name,sec:el,km:+r.km.toFixed(2),el:Math.round(r.el),kc:Math.round(r.kc),st:Math.round(r.st),mx:r.mx,mi:r.mi,ok:c},c);
 }
 function recapHTML(name,sec,c,rc,more){return '<h1>🎉 Bravo !</h1><div class="card"><div class="lbl">'+esc(name)+'</div><p>Durée : '+fmt(sec)+' min<br>Distance estimée : '+c.km.toFixed(2)+' km<br>Dénivelé estimé : '+Math.round(c.el)+' m<br>Calories estimées : ≈ '+Math.round(c.kc)+' kcal<br>Pas estimés : ≈ '+Math.round(c.st).toLocaleString("fr-FR")+'</p>'+(rc.length?'<p>🏆 Nouveau record : '+rc.join(", ")+'</p>':'')+'</div>'+(more?'<button class="big" data-a="cont" style="margin-bottom:8px">➕ Continuer en séance libre</button>':'')+'<button class="p big" data-a="back">Terminer</button>'}
@@ -188,8 +189,8 @@ function fend(){
 function contFree(){
   if(!cont)return;
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  var p=cont.p,l=p.segs[p.segs.length-1];
-  fbegin({name:p.name,segs:p.segs,sec:total(p),id:cont.id,s:l.s,i:l.i});
+  var p=cont.p,l=cont.segs[cont.segs.length-1]||p.segs[p.segs.length-1];
+  fbegin({name:p.name,segs:cont.segs,sec:cont.sec,id:cont.id,s:l.s,i:l.i});
 }
 function progTime(){var t=0,k;for(k=0;k<run.idx;k++)t+=run.p.segs[k].d;return t+run.p.segs[run.idx].d-run.rem}
 function pre(p){
@@ -282,7 +283,7 @@ function home(){
   '<label class="row" style="margin-top:10px"><input type="checkbox" id="shf" style="width:auto"'+(S.half?' checked':'')+'><span>\ud83d\udce3 Annonce \u00e0 mi-parcours</span></label>'+
   '<label class="row" style="margin-top:10px"><input type="checkbox" id="bg" style="width:auto"'+(bgOn?' checked':'')+'><span>\ud83d\udcf1 Garder actif en arri\u00e8re-plan (essai)</span></label></div>';
   h+='<div class="card" style="margin-top:16px"><div class="lbl" style="font-size:18px">Sauvegarde</div><div class="mut" id="cs"></div><div class="row" style="margin-top:10px;flex-wrap:wrap"><button data-a="export">Exporter</button><button data-a="import">Importer</button></div><input type="file" id="fi" accept=".json,application/json" hidden></div>';
-  h+='<p class="mut" style="text-align:center;font-size:12px">Version 7</p>';app.innerHTML=h;upd();
+  h+='<p class="mut" style="text-align:center;font-size:12px">Version 8</p>';app.innerHTML=h;upd();
 }
 
 function editor(){
@@ -319,7 +320,7 @@ function unwake(){try{lock&&lock.release();lock=null}catch(e){}}
 /* Séance */
 function start(p){
   try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-  run={p:p,idx:0,rem:p.segs[0].d,paused:false,last:Date.now(),el:0,lb:0,half:false};
+  run={p:p,idx:0,rem:p.segs[0].d,paused:false,last:Date.now(),el:0,lb:0,half:false,log:[]};
   wake();bgStart();
   app.innerHTML='<div id="run"><div class="mut" id="pt"></div><div class="lbl" id="sl"></div><div class="time" id="tm"></div>'+
   '<div class="bar"><i id="pb"></i></div><div class="stats"><div><span class="mut">Vitesse</span><b id="sp"></b><span class="mut">km/h</span></div><div><span class="mut">Inclinaison</span><b id="in"></b><span class="mut">%</span></div></div>'+
@@ -339,6 +340,7 @@ function tick(){
   draw();
 }
 function next(carry,quiet){
+  var sg0=run.p.segs[run.idx];run.log.push({n:sg0.n,s:sg0.s,i:sg0.i,d:carry?sg0.d:Math.max(0,sg0.d-Math.max(0,run.rem))});
   run.idx++;run.lb=0;
   if(run.idx>=run.p.segs.length){finish();return false}
   var d=run.p.segs[run.idx].d;run.rem=carry?run.rem+d:d;
@@ -347,9 +349,9 @@ function next(carry,quiet){
 }
 function finish(){
   clearInterval(timer);unwake();bgStop();var rc=rec(true);beep(988,0.5);buzz([300,150,300,150,300]);say("Séance terminée. Bravo !"+(rc.length?" Nouveau record !":""));
-  var p=run.p,c=calc(p.segs,p.segs.length,0);
-  cont=lastE?{p:p,id:lastE.id}:null;
-  app.innerHTML=recapHTML(p.name,total(p),c,rc,!!cont);
+  var p=run.p,sg=run.log.slice(),c=calc(sg,sg.length,0),secs=sumD(sg);
+  cont=lastE?{p:p,id:lastE.id,segs:sg,sec:secs}:null;
+  app.innerHTML=recapHTML(p.name,secs,c,rc,!!cont);
   run=null;
 }
 function draw(){
@@ -363,7 +365,7 @@ function draw(){
   document.getElementById("sp").textContent=s.s;
   document.getElementById("in").textContent=s.i;
   document.getElementById("nx").textContent=nx?"Ensuite : "+nx.n+" — "+nx.s+" km/h, "+nx.i+" % ("+fmt(nx.d)+")":"Dernière étape 💪";
-  var cs=calc(p.segs,run.idx,s.d-Math.max(0,run.rem));document.getElementById("pst").textContent=cs.km.toFixed(2)+" km · ↗ "+Math.round(cs.el)+" m · ≈ "+Math.round(cs.kc)+" kcal · ≈ "+Math.round(cs.st).toLocaleString("fr-FR")+" pas";
+  var sgs=runSegs(),cs=calc(sgs,sgs.length,0);document.getElementById("pst").textContent=cs.km.toFixed(2)+" km · ↗ "+Math.round(cs.el)+" m · ≈ "+Math.round(cs.kc)+" kcal · ≈ "+Math.round(cs.st).toLocaleString("fr-FR")+" pas";
 }
 
 /* Événements */
